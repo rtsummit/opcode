@@ -167,10 +167,27 @@ fn discover_system_installations() -> Vec<ClaudeInstallation> {
 /// Try using the 'which' command to find Claude
 fn try_which_command() -> Option<ClaudeInstallation> {
     debug!("Trying 'which claude' to find binary...");
+    // On Windows, use 'where' instead of 'which'
+    let where_command = if cfg!(target_os = "windows") {
+        "where"
+    } else {
+        "which"
+    };
 
-    match Command::new("which").arg("claude").output() {
+    match Command::new(where_command).arg("claude").output() {
         Ok(output) if output.status.success() => {
-            let output_str = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            // On Windows, prefer "claude.cmd" if available
+            let claude_str = if cfg!(target_os = "windows") {
+                "claude.cmd"
+            } else {
+                "claude"
+            };
+            let output_str = String::from_utf8_lossy(&output.stdout)
+                    .lines()
+                    .find(|line| line.trim().ends_with(claude_str))
+                    .unwrap_or_default()
+                    .trim()
+                    .to_string();
 
             if output_str.is_empty() {
                 return None;
